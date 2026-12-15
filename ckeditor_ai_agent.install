@@ -5,6 +5,8 @@
  * Install, update and uninstall functions for the CKEditor AI Agent module.
  */
 
+use Drupal\ckeditor_ai_agent\AiAgentConfigurationManager;
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\taxonomy\Entity\Term;
 
@@ -19,7 +21,7 @@ function ckeditor_ai_agent_install() {
   /** @var \Drupal\ckeditor_ai_agent\AiAgentConfigurationManager $config_manager */
   $config_manager = \Drupal::service('ckeditor_ai_agent.configuration_manager');
   $check = $config_manager->checkAiProvider();
-  if ($check['severity'] !== REQUIREMENT_OK) {
+  if ($check['severity'] !== AiAgentConfigurationManager::requirementSeverity('ok')) {
     \Drupal::messenger()->addWarning($check['description']);
   }
 }
@@ -321,7 +323,12 @@ function ckeditor_ai_agent_update_9001(): void {
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later use hook_runtime_requirements() instead, see
+ * ckeditor_ai_agent_runtime_requirements() in the .module file. The attribute
+ * keeps this function for older cores only.
  */
+#[LegacyRequirementsHook]
 function ckeditor_ai_agent_requirements($phase) {
   $requirements = [];
 

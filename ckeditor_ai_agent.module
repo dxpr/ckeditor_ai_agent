@@ -79,3 +79,12 @@ function ckeditor_ai_agent_page_attachments_alter(array &$attachments) {
   // This implementation is no longer needed as we're handling tones directly
   // in the AiAgent plugin.
 }
+
+/**
+ * Implements hook_runtime_requirements().
+ */
+function ckeditor_ai_agent_runtime_requirements(): array {
+  // Drupal 11.3 and later call this hook and skip hook_requirements().
+  \Drupal::moduleHandler()->loadInclude('ckeditor_ai_agent', 'install');
+  return ckeditor_ai_agent_requirements('runtime');
+}
