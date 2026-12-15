@@ -301,10 +301,12 @@ class AiAgentConfigurationManager {
    * @param string $level
    *   One of 'ok', 'warning' or 'error'.
    *
-   * @return \Drupal\Core\Extension\Requirement\RequirementSeverity|int
-   *   The severity to use in a requirements array.
+   * @return int|object
+   *   A RequirementSeverity enum case on Drupal 11.2 and later, otherwise an
+   *   integer. The return type stays open because the enum does not exist on
+   *   older cores.
    */
-  public static function requirementSeverity(string $level): RequirementSeverity|int {
+  public static function requirementSeverity(string $level): mixed {
     if (enum_exists(RequirementSeverity::class)) {
       return match ($level) {
         'ok' => RequirementSeverity::OK,
