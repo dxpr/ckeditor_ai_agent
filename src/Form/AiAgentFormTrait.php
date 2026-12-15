@@ -119,7 +119,7 @@ trait AiAgentFormTrait {
     /** @var \Drupal\ckeditor_ai_agent\AiAgentConfigurationManager $config_manager */
     $config_manager = \Drupal::service('ckeditor_ai_agent.configuration_manager');
     $check = $config_manager->checkAiProvider();
-    if ($check['severity'] === REQUIREMENT_OK) {
+    if ($check['severity'] === $config_manager::requirementSeverity('ok')) {
       $elements['ai_provider_status']['status'] = [
         '#type' => 'html_tag',
         '#tag' => 'div',
@@ -138,7 +138,7 @@ trait AiAgentFormTrait {
         '#attributes' => [
           'class' => [
             'messages',
-            $check['severity'] === REQUIREMENT_ERROR ? 'messages--error' : 'messages--warning',
+            $check['severity'] === $config_manager::requirementSeverity('error') ? 'messages--error' : 'messages--warning',
           ],
         ],
       ];
