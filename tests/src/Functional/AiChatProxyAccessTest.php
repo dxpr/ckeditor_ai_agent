@@ -5,12 +5,14 @@ namespace Drupal\Tests\ckeditor_ai_agent\Functional;
 use Drupal\Core\Url;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests access control for CKEditor AI Agent endpoints.
  *
  * @group ckeditor_ai_agent
  */
+#[RunTestsInSeparateProcesses]
 class AiChatProxyAccessTest extends BrowserTestBase {
 
   use UserCreationTrait;

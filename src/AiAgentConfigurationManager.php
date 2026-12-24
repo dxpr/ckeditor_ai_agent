@@ -6,6 +6,7 @@ use Drupal\ai\AiProviderPluginManager;
 use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
@@ -291,6 +292,36 @@ class AiAgentConfigurationManager {
   }
 
   /**
+   * Returns a requirement severity that works on every supported Drupal core.
+   *
+   * Drupal 11.2 replaced the REQUIREMENT_* constants with the
+   * RequirementSeverity enum and Drupal 12 removed the constants. Older cores
+   * (10.3 to 11.1) have no enum and expect the integer values 0, 1 and 2.
+   *
+   * @param string $level
+   *   One of 'ok', 'warning' or 'error'.
+   *
+   * @return int|object
+   *   A RequirementSeverity enum case on Drupal 11.2 and later, otherwise an
+   *   integer. The return type stays open because the enum does not exist on
+   *   older cores.
+   */
+  public static function requirementSeverity(string $level): mixed {
+    if (enum_exists(RequirementSeverity::class)) {
+      return match ($level) {
+        'ok' => RequirementSeverity::OK,
+        'warning' => RequirementSeverity::Warning,
+        default => RequirementSeverity::Error,
+      };
+    }
+    return match ($level) {
+      'ok' => 0,
+      'warning' => 1,
+      default => 2,
+    };
+  }
+
+  /**
    * Checks the AI provider setup and returns a requirements entry.
    *
    * @return array
@@ -298,7 +329,6 @@ class AiAgentConfigurationManager {
    *   'description' and 'value' keys.
    */
   public function checkAiProvider(): array {
-    include_once DRUPAL_ROOT . '/core/includes/install.inc';
     $settings_url = Url::fromRoute('ai.settings_form')->toString();
 
     $definitions = $this->aiProviderManager->getDefinitions();
@@ -311,7 +341,7 @@ class AiAgentConfigurationManager {
           '@anthropic' => 'https://www.drupal.org/project/ai_provider_anthropic',
           '@ollama' => 'https://www.drupal.org/project/ai_provider_ollama',
         ]),
-        'severity' => REQUIREMENT_ERROR,
+        'severity' => self::requirementSeverity('error'),
       ];
     }
 
@@ -324,7 +354,7 @@ class AiAgentConfigurationManager {
           '@providers' => implode(', ', $installed_names),
           '@settings' => $settings_url,
         ]),
-        'severity' => REQUIREMENT_ERROR,
+        'severity' => self::requirementSeverity('error'),
       ];
     }
 
@@ -338,7 +368,7 @@ class AiAgentConfigurationManager {
           '@providers' => implode(', ', $usable_names),
           '@settings' => $settings_url,
         ]),
-        'severity' => REQUIREMENT_WARNING,
+        'severity' => self::requirementSeverity('warning'),
       ];
     }
 
@@ -353,7 +383,7 @@ class AiAgentConfigurationManager {
       'description' => $this->t('Requests are routed server-side through the AI module. Change the provider at <a href="@settings">AI settings</a>.', [
         '@settings' => $settings_url,
       ]),
-      'severity' => REQUIREMENT_OK,
+      'severity' => self::requirementSeverity('ok'),
     ];
   }
 
