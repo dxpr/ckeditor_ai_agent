@@ -40,6 +40,8 @@ parameters:
     ignoreErrors:
         # ProviderProxy uses __call magic method to delegate to wrapped plugin
         - '#Call to an undefined method Drupal\\\\ai\\\\Plugin\\\\ProviderProxy::#'
+        # The own-keys service of ai_provider_dxpr is optional.
+        - '#Call to an undefined method object::#'
 EOF
 
 mkdir -p web/modules/contrib/

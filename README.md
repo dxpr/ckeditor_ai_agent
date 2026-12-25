@@ -45,6 +45,11 @@ generating, modifying, and enhancing content directly within your editor.
    Anthropic, Ollama, etc.). All requests are routed server-side; API keys
    never reach the browser.
 
+   With another provider than DXPR, install `ai_provider_dxpr` next to it for
+   long texts, web research, em-dash correction and a fallback model. It does
+   that work with your own key and needs no DXPR key. Without that module, your
+   prompt goes to the default provider as it is, in one request.
+
 3. **Configure CKEditor Integration**
    - Go to **Administration > Configuration > Content authoring > Text formats
    and editors** (`admin/config/content/formats`)
@@ -166,6 +171,11 @@ settings.
 2. **Common Issues**
    - Token limits: Adjust max token settings if responses are truncated
    - Timeout errors: Increase timeout duration for longer responses
+   - "Authentication error", "AI credit limit reached" or "Too many requests": the
+     AI service rejected the key, the account has no credit left, or it reached a
+     limit. Check your account at the provider that is the default in the AI module
+   - "I'm sorry, but I cannot assist with that request": the model declined, try
+     another wording or set a fallback model
 
 3. **Performance Tips**
    - Optimize context size for better response times
