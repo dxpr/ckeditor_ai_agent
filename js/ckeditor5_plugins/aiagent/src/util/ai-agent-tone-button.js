@@ -1,20 +1,11 @@
 import { MenuBarMenuView, MenuBarMenuListView, MenuBarMenuListItemView, MenuBarMenuListItemButtonView, createDropdown, IconView, View } from 'ckeditor5/src/ui.js';
 import aiAgentToneIcon from '../../theme/icons/ai-agent-tone.svg';
 import checkIcon from '../../theme/icons/check.svg';
-import { getDefaultAiAgentToneDropdownMenu } from './translations.js';
+import { getAvailableTones } from './tones.js';
 import { STORAGE_PREFIX } from '../const.js';
 export function addAiAgentToneButton(editor) {
     const t = editor.t;
-    const config = editor.config.get('aiAgent');
-    const defaultTones = getDefaultAiAgentToneDropdownMenu(editor);
-    const configTonesDropdown = config?.tonesDropdown?.map(item => ({
-        label: item.label,
-        key: item.label.toLowerCase().replace(/ /g, '_'),
-        tone: item.tone
-    }));
-    const tonesDropdown = configTonesDropdown ?
-        [defaultTones[0], ...configTonesDropdown] :
-        defaultTones;
+    const tonesDropdown = getAvailableTones(editor);
     editor.ui.componentFactory.add('aiAgentToneButton', locale => {
         const dropdownView = createDropdown(locale);
         dropdownView.class = 'ck-ai-tone-list';
@@ -45,7 +36,7 @@ export function addAiAgentToneButton(editor) {
                 content: checkIcon
             });
             checkIconView.isVisible = false;
-            toneItems.push({ tone: item.tone, checkIcon: checkIconView });
+            toneItems.push({ key: item.key, checkIcon: checkIconView });
             const spanView = new View(locale);
             spanView.setTemplate({
                 tag: 'span',
@@ -69,7 +60,8 @@ export function addAiAgentToneButton(editor) {
                 });
                 checkIconView.isVisible = true;
                 editor.execute('aiAgentTone', {
-                    value: item.tone
+                    value: item.tone,
+                    key: item.key
                 });
                 editor.editing.view.focus();
             });
@@ -78,11 +70,9 @@ export function addAiAgentToneButton(editor) {
         // Update checkmarks from localStorage when dropdown opens
         dropdownView.on('change:isOpen', () => {
             if (dropdownView.isOpen) {
-                const storedToneKey = localStorage.getItem(`${STORAGE_PREFIX}:tone`);
-                const matchingTone = tonesDropdown.find(item => item.key === storedToneKey);
-                const currentToneValue = matchingTone?.tone || '';
+                const storedToneKey = localStorage.getItem(`${STORAGE_PREFIX}:tone`) || 'default_tone';
                 toneItems.forEach(item => {
-                    item.checkIcon.isVisible = item.tone === currentToneValue;
+                    item.checkIcon.isVisible = item.key === storedToneKey;
                 });
             }
         });

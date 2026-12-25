@@ -53,7 +53,9 @@ export interface AiAgentConfig {
     tonesDropdown?: Array<{
         label: string;
         tone: string;
+        tid?: number;
     }>;
+    defaultToneOfVoice?: string | number;
     contentScope?: string;
     writesPerSecond?: WritesPerSecond;
 }
