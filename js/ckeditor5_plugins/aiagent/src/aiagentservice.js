@@ -219,6 +219,9 @@ export default class AiAgentService {
         resetTimeout();
         const blockID = `ai-${new Date().getTime()}`;
         const generationStartTime = performance.now();
+        // Dispatch start and cancel events for external analytics integration;
+        // success and failure follow below.
+        this.dispatchGenerationEvent('start', { promptLength: prompt?.length || 0 });
         try {
             let llm;
             let response;
@@ -333,8 +336,25 @@ export default class AiAgentService {
             if (timeoutId) {
                 clearTimeout(timeoutId);
             }
+            if (this.abortGeneration) {
+                this.dispatchGenerationEvent('cancel', {
+                    promptLength: prompt?.length || 0,
+                    cancelDurationMs: Math.round(performance.now() - generationStartTime)
+                });
+            }
             this.editor.disableReadOnlyMode(this.aiAgentFeatureLockId);
         }
+    }
+    /**
+     * Tells the page about a generation, for analytics kept outside the editor.
+     *
+     * @param name - What happened to the generation
+     * @param detail - Figures about it; the prompt itself is never included
+     */
+    dispatchGenerationEvent(name, detail) {
+        document.dispatchEvent(new CustomEvent(`dxpr:ai:generation:${name}`, {
+            detail: { model: this.aiModel, ...detail }
+        }));
     }
     async handleStreamingResponse(stream, blockID, parent, command, controller, llm, resetTimeout) {
         let isFirstChunk = true;
@@ -349,6 +369,11 @@ export default class AiAgentService {
         const updateContentTimer = setInterval(updateContent, updateInterval);
         try {
             for await (const c of stream) {
+                // Any sign of the service means that it is still busy.
+                resetTimeout();
+                if (c.type === 'heartbeat') {
+                    continue;
+                }
                 if (isFirstChunk) {
                     aiAgentContext.hideLoader(this.editor);
                     this.cancelGenerationButton(blockID, controller, llm);
@@ -361,14 +386,15 @@ export default class AiAgentService {
                 if (chunk.type === 'status') {
                     await this.processContentHelper.animatedStatusMessages(chunk.text, blockID);
                 }
+                if (chunk.type === 'notice') {
+                    aiAgentContext.showError(chunk.text, { type: 'warning' });
+                }
                 // Filter out markdown code blocks and normalize content
                 const filteredText = chunk.text
                     .replace(this.FILTERED_STRINGS, '');
                 if (chunk.type === 'content') {
                     contentBuffer += filteredText;
                 }
-                // Reset timeout when data is received
-                resetTimeout();
             }
         }
         finally {
@@ -509,6 +535,12 @@ export default class AiAgentService {
             return {
                 message: t('Authentication error. Please check your API credentials.'),
                 options: { type: 'error' }
+            };
+        }
+        if (status === 451) {
+            return {
+                message: t('I\'m sorry, but I cannot assist with that request.'),
+                options: { type: 'warning' }
             };
         }
         if (status === 429) {

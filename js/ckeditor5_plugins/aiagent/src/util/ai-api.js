@@ -119,6 +119,27 @@ export class AIApi {
         return response;
     }
     /**
+     * Reads one message of the stream.
+     *
+     * @throws CustomError if the service reports that the answer broke off.
+     */
+    readMessage(data) {
+        if (data.error) {
+            throw new CustomError(data.error.message ?? '', data.error.status ?? 500);
+        }
+        if (data.method === 'agent/status') {
+            return { type: 'status', text: data.params.status };
+        }
+        if (data.method === 'agent/notice') {
+            return { type: 'notice', text: data.params.message };
+        }
+        if (data.method) {
+            // A sign of life, or something that this version does not know.
+            return { type: 'heartbeat', text: '' };
+        }
+        return { type: 'content', text: data.choices?.[0]?.delta?.content ?? '' };
+    }
+    /**
      * Fetches a stream of AI responses from the API.
      *
      * This asynchronous generator method sends a request to the AI API and processes the response as a stream.
@@ -153,35 +174,22 @@ export class AIApi {
                             if (dataString === '[DONE]') {
                                 break;
                             }
+                            let data;
                             try {
-                                const parsedData = JSON.parse(dataString);
-                                let text = '';
-                                let type = 'content';
-                                if (parsedData.method === 'agent/status') {
-                                    type = 'status';
-                                    text = parsedData.params.status;
-                                }
-                                else {
-                                    const content = parsedData.choices[0]?.delta?.content;
-                                    if (content !== null && content !== undefined) {
-                                        text = content;
-                                    }
-                                }
-                                yield {
-                                    text,
-                                    type
-                                };
+                                data = JSON.parse(dataString);
                             }
                             catch (err) {
                                 console.warn('Error parsing JSON:', err);
+                                continue;
                             }
+                            yield this.readMessage(data);
                         }
                     }
                 }
             }
         }
         catch (error) {
-            throw new CustomError(error, error?.status);
+            throw error instanceof CustomError ? error : new CustomError(error, error?.status);
         }
     }
 }
