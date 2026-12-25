@@ -47,6 +47,13 @@ export default class AiAgentService {
      * @returns A promise that resolves when the response has been processed.
      */
     private fetchAndProcessGptResponse;
+    /**
+     * Tells the page about a generation, for analytics kept outside the editor.
+     *
+     * @param name - What happened to the generation
+     * @param detail - Figures about it; the prompt itself is never included
+     */
+    private dispatchGenerationEvent;
     private handleStreamingResponse;
     private handleNonStreamingResponse;
     /**

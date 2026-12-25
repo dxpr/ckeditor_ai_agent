@@ -30,6 +30,12 @@ export declare class AIApi {
      */
     private fetchAI;
     /**
+     * Reads one message of the stream.
+     *
+     * @throws CustomError if the service reports that the answer broke off.
+     */
+    private readMessage;
+    /**
      * Fetches a stream of AI responses from the API.
      *
      * This asynchronous generator method sends a request to the AI API and processes the response as a stream.
