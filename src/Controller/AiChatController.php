@@ -97,16 +97,9 @@ class AiChatController extends ControllerBase {
 
       $provider = $this->aiProviderManager->createInstance($default['provider_id']);
 
-      // Build and validate chat messages from request.
-      $chat_messages = [];
-      foreach ($data->messages as $message) {
-        if (!isset($message->role, $message->content)
-          || !is_string($message->role)
-          || !is_string($message->content)
-          || !in_array($message->role, self::ALLOWED_ROLES, TRUE)) {
-          return new Response('Invalid request: invalid message format', Response::HTTP_BAD_REQUEST);
-        }
-        $chat_messages[] = new ChatMessage($message->role, $message->content);
+      $chat_messages = $this->readMessages($data->messages);
+      if (!$chat_messages) {
+        return new Response('Invalid request: invalid message format', Response::HTTP_BAD_REQUEST);
       }
 
       $input = new ChatInput($chat_messages);
@@ -135,89 +128,13 @@ class AiChatController extends ControllerBase {
         }
       }
 
-      $config = [];
-      $config['jsonrpc'] = FALSE;
-
-      if (isset($data->prediction) && is_object($data->prediction)) {
-        $config['prediction'] = (array) $data->prediction;
-      }
-      if (isset($data->providers) && is_array($data->providers)) {
-        $config['providers'] = array_filter($data->providers, 'is_string');
-      }
-      $string_fields = [
-        'allowed_html_tags',
-        'allowed_html_classes',
-        'allowed_html_styles',
-        'allowed_html_attributes',
-      ];
-      foreach ($string_fields as $field) {
-        if (isset($data->$field) && is_string($data->$field)) {
-          $config[$field] = $data->$field;
-        }
-      }
-      $bool_fields = [
-        'allows_all_html_classes',
-        'allows_all_html_styles',
-        'allows_all_html_attributes',
-      ];
-      foreach ($bool_fields as $field) {
-        if (isset($data->$field) && $data->$field === TRUE) {
-          $config[$field] = TRUE;
-        }
-      }
-      if (isset($data->web_search) && $data->web_search === FALSE) {
-        $config['web_search'] = FALSE;
-      }
-      if (isset($data->response_format) && is_object($data->response_format)) {
-        $config['response_format'] = (array) $data->response_format;
-      }
-
-      $provider->setConfiguration($config);
+      $provider->setConfiguration($this->readOptions($data));
 
       $output = $provider->chat($input, $model, ['ckeditor_ai_agent']);
       $response = $output->getNormalized();
 
       if ($is_streamed && $response instanceof StreamedChatMessageIteratorInterface) {
-        return new StreamedResponse(function () use ($response) {
-          // The AI module buffers text, so a short reply arrives in a final
-          // flush with no raw data. Fall back to the last raw data seen.
-          $last_raw = NULL;
-          foreach ($response as $message) {
-            $raw = $message->getRaw();
-            if (is_array($raw)) {
-              $last_raw = $raw;
-            }
-            $text = $message->getText();
-            if ($text === '') {
-              continue;
-            }
-            $chunk = [
-              'choices' => [
-                [
-                  'delta' => [
-                    'content' => $text,
-                  ],
-                ],
-              ],
-            ];
-            $chunk = $this->forwardMetadata($chunk, $last_raw);
-
-            echo 'data: ' . json_encode($chunk) . "\n\n";
-            if (ob_get_level() > 0) {
-              ob_flush();
-            }
-            flush();
-          }
-          echo "data: [DONE]\n\n";
-          if (ob_get_level() > 0) {
-            ob_flush();
-          }
-          flush();
-        }, 200, [
-          'Cache-Control' => 'no-cache, must-revalidate',
-          'Content-Type' => 'text/event-stream',
-          'X-Accel-Buffering' => 'no',
-        ]);
+        return $this->stream($response);
       }
       else {
         $content = $response->getText();
@@ -243,6 +160,116 @@ class AiChatController extends ControllerBase {
         ['Content-Type' => 'application/json']
       );
     }
+  }
+
+  /**
+   * Reads the messages of the conversation.
+   *
+   * @return \Drupal\ai\OperationType\Chat\ChatMessage[]
+   *   The messages, or an empty array when one of them is not valid.
+   */
+  private function readMessages(array $messages): array {
+    $chat_messages = [];
+    foreach ($messages as $message) {
+      if (!isset($message->role, $message->content)
+        || !is_string($message->role)
+        || !is_string($message->content)
+        || !in_array($message->role, self::ALLOWED_ROLES, TRUE)) {
+        return [];
+      }
+      $chat_messages[] = new ChatMessage($message->role, $message->content);
+    }
+    return $chat_messages;
+  }
+
+  /**
+   * Reads the options that the DXPR cloud understands.
+   */
+  private function readOptions(object $data): array {
+    $config = [];
+    $config['jsonrpc'] = FALSE;
+
+    if (isset($data->prediction) && is_object($data->prediction)) {
+      $config['prediction'] = (array) $data->prediction;
+    }
+    if (isset($data->providers) && is_array($data->providers)) {
+      $config['providers'] = array_filter($data->providers, 'is_string');
+    }
+    $string_fields = [
+      'allowed_html_tags',
+      'allowed_html_classes',
+      'allowed_html_styles',
+      'allowed_html_attributes',
+    ];
+    foreach ($string_fields as $field) {
+      if (isset($data->$field) && is_string($data->$field)) {
+        $config[$field] = $data->$field;
+      }
+    }
+    $bool_fields = [
+      'allows_all_html_classes',
+      'allows_all_html_styles',
+      'allows_all_html_attributes',
+    ];
+    foreach ($bool_fields as $field) {
+      if (isset($data->$field) && $data->$field === TRUE) {
+        $config[$field] = TRUE;
+      }
+    }
+    if (isset($data->web_search) && $data->web_search === FALSE) {
+      $config['web_search'] = FALSE;
+    }
+    if (isset($data->response_format) && is_object($data->response_format)) {
+      $config['response_format'] = (array) $data->response_format;
+    }
+
+    return $config;
+  }
+
+  /**
+   * Sends the answer to the browser as server-sent events.
+   */
+  private function stream(StreamedChatMessageIteratorInterface $response): StreamedResponse {
+    return new StreamedResponse(function () use ($response) {
+      // The AI module buffers text, so a short reply arrives in a final
+      // flush with no raw data. Fall back to the last raw data seen.
+      $last_raw = NULL;
+      foreach ($response as $message) {
+        $raw = $message->getRaw();
+        if (is_array($raw)) {
+          $last_raw = $raw;
+        }
+        $text = $message->getText();
+        if ($text === '') {
+          continue;
+        }
+        $chunk = [
+          'choices' => [
+            [
+              'delta' => [
+                'content' => $text,
+              ],
+            ],
+          ],
+        ];
+        $chunk = $this->forwardMetadata($chunk, $last_raw);
+
+        echo 'data: ' . json_encode($chunk) . "\n\n";
+        if (ob_get_level() > 0) {
+          ob_flush();
+        }
+        flush();
+      }
+      echo "data: [DONE]\n\n";
+      if (ob_get_level() > 0) {
+        ob_flush();
+      }
+      flush();
+    }, 200, [
+      'Cache-Control' => 'no-cache, must-revalidate',
+      'Content-Type' => 'text/event-stream',
+      'X-Accel-Buffering' => 'no',
+    ]);
   }
 
   /**
