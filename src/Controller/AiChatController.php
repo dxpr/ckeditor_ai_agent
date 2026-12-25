@@ -34,9 +34,9 @@ class AiChatController extends ControllerBase {
   private const DXPR_MODELS = ['kavya-m1', 'kavya-m1-eu', 'kavya-m1-fast'];
 
   /**
-   * A rejected key, no credit, a refusal, a limit and an outage.
+   * A rejected key, no credit, a limit, a refusal and an outage.
    */
-  private const FORWARDED_STATUSES = [401, 402, 422, 429, 503];
+  private const FORWARDED_STATUSES = [401, 402, 429, 451, 503];
 
   /**
    * The logger service.
@@ -143,7 +143,7 @@ class AiChatController extends ControllerBase {
     catch (\Exception $e) {
       $this->logger->error('AI chat request failed: @message', ['@message' => $e->getMessage()]);
       $error = $this->describeError($e);
-      return new Response(json_encode(['error' => $error]), $error['code'], ['Content-Type' => 'application/json']);
+      return new Response(json_encode(['error' => $error]), $error['status'], ['Content-Type' => 'application/json']);
     }
   }
 
@@ -193,17 +193,17 @@ class AiChatController extends ControllerBase {
   /**
    * Tells the browser what went wrong, without the details of the service.
    *
-   * @return array{code: int, message: string}
+   * @return array{status: int, message: string}
    *   The HTTP status and a message.
    */
   private function describeError(\Throwable $e): array {
-    $code = match (TRUE) {
+    $status = match (TRUE) {
       $e instanceof AiQuotaException => Response::HTTP_PAYMENT_REQUIRED,
       $e instanceof AiRateLimitException => Response::HTTP_TOO_MANY_REQUESTS,
       in_array($e->getCode(), self::FORWARDED_STATUSES, TRUE) => $e->getCode(),
       default => Response::HTTP_INTERNAL_SERVER_ERROR,
     };
-    return ['code' => $code, 'message' => 'The request could not be completed.'];
+    return ['status' => $status, 'message' => 'The request could not be completed.'];
   }
 
   /**

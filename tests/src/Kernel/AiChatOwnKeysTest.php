@@ -53,7 +53,7 @@ class AiChatOwnKeysTest extends KernelTestBase {
     $this->assertSame($status, $events[0]);
     $this->assertSame('Hello ', $events[1]['choices'][0]['delta']['content']);
     $this->assertSame('m', $events[1]['model']);
-    $this->assertSame(402, $events[2]['error']['code']);
+    $this->assertSame(402, $events[2]['error']['status']);
     $this->assertStringNotContainsString('123', $sent);
     $this->assertStringEndsWith("data: [DONE]\n\n", $sent);
   }
@@ -65,6 +65,7 @@ class AiChatOwnKeysTest extends KernelTestBase {
     $failures = [
       401 => new AiResponseErrorException('Wrong key', 401),
       402 => new AiQuotaException('No credit'),
+      451 => new AiResponseErrorException('Declined', 451),
       429 => new AiRateLimitException('Too fast'),
       503 => new AiResponseErrorException('Outage', 503),
       500 => new AiResponseErrorException('Something else', 404),
