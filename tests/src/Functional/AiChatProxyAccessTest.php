@@ -4,6 +4,7 @@ namespace Drupal\Tests\ckeditor_ai_agent\Functional;
 
 use Drupal\Core\Url;
 use Drupal\Tests\BrowserTestBase;
+use Drupal\Tests\ckeditor5\Traits\SynchronizeCsrfTokenSeedTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class AiChatProxyAccessTest extends BrowserTestBase {
 
+  use SynchronizeCsrfTokenSeedTrait;
   use UserCreationTrait;
 
   /**
