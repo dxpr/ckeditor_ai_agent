@@ -1,28 +1,17 @@
 import { Command } from 'ckeditor5/src/core.js';
 import { STORAGE_PREFIX } from './const.js';
-import { getDefaultAiAgentToneDropdownMenu } from './util/translations.js';
+import { getToneForKey } from './util/tones.js';
 export default class AiAgentToneCommand extends Command {
     STORAGE_KEY = 'tone';
-    availableTones = [];
     debugMode = false;
     /**
      * @inheritDoc
      */
     constructor(editor) {
         super(editor);
-        // Store available tones for validation when loading from storage
         const config = editor.config.get('aiAgent');
         this.debugMode = !!config?.debugMode;
-        const defaultTones = getDefaultAiAgentToneDropdownMenu(editor);
-        const configTonesDropdown = config?.tonesDropdown?.map(item => ({
-            label: item.label,
-            key: item.label.toLowerCase().replace(/ /g, '_'),
-            tone: item.tone
-        }));
-        this.availableTones = configTonesDropdown ?
-            [defaultTones[0], ...configTonesDropdown] :
-            defaultTones;
-        // Initialize with the stored tone or default to empty string
+        // Initialize with the stored tone, else the default tone
         this.value = this.loadToneSelection() || '';
     }
     /**
@@ -32,15 +21,10 @@ export default class AiAgentToneCommand extends Command {
      *
      * @param options - An object containing the tone value to set.
      */
-    async execute({ value }) {
-        // Set the value directly, replacing any previous tone
+    async execute({ value, key }) {
         this.value = value;
         this.fire('change:value', { value });
-        // Find the label for the selected tone value and persist it to localStorage
-        const selectedTone = this.availableTones.find(item => item.tone === value);
-        if (selectedTone) {
-            this.saveToneSelection(selectedTone.key);
-        }
+        this.saveToneSelection(key);
     }
     saveToneSelection(toneKey) {
         const key = `${STORAGE_PREFIX}:${this.STORAGE_KEY}`;
@@ -48,11 +32,6 @@ export default class AiAgentToneCommand extends Command {
     }
     loadToneSelection() {
         const key = `${STORAGE_PREFIX}:${this.STORAGE_KEY}`;
-        const storedToneKey = localStorage.getItem(key);
-        if (!storedToneKey) {
-            return null;
-        }
-        const matchingTone = this.availableTones.find(item => item.key === storedToneKey);
-        return matchingTone ? matchingTone.tone : null;
+        return getToneForKey(this.editor, localStorage.getItem(key));
     }
 }

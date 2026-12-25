@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
 // Path to your destination directory
 const destinationDir = path.join(__dirname, '../js/ckeditor5_plugins/aiagent/src');
@@ -47,9 +46,6 @@ try {
     fs.rmSync(destinationDir, { recursive: true, force: true });
   }
   fs.mkdirSync(destinationDir, { recursive: true });
-
-  console.log('Installing @dxpr/ckeditor5-ai-agent package...');
-  execSync('npm install @dxpr/ckeditor5-ai-agent', { stdio: 'inherit' });
 
   console.log('Copying files from @dxpr/ckeditor5-ai-agent/src to destination...');
   // Source directory inside the package

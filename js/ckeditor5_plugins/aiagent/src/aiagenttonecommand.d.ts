@@ -1,7 +1,6 @@
 import { Command, type Editor } from 'ckeditor5/src/core.js';
 export default class AiAgentToneCommand extends Command {
     private readonly STORAGE_KEY;
-    private availableTones;
     private debugMode;
     /**
      * @inheritDoc
@@ -14,8 +13,9 @@ export default class AiAgentToneCommand extends Command {
      *
      * @param options - An object containing the tone value to set.
      */
-    execute({ value }: {
+    execute({ value, key }: {
         value: string;
+        key: string;
     }): Promise<void>;
     private saveToneSelection;
     private loadToneSelection;
